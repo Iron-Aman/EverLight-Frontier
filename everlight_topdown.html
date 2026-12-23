@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>EVERLIGHT: FRONTIER — Top-down pixel action</title>
+<style>
+:root{--gold:#f4c76c;--ink:#101725;--panel:rgba(12,19,31,.92);--line:rgba(245,199,108,.72);--paper:#f8edcf}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#17251f;color:var(--paper);font-family:ui-monospace,Menlo,Consolas,monospace;user-select:none}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;cursor:crosshair}
+#shade{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 53%,rgba(4,9,11,.35) 100%);z-index:2}
+.panel{background:var(--panel);border:2px solid var(--line);box-shadow:0 4px 0 rgba(0,0,0,.35),inset 0 0 0 2px rgba(255,255,255,.045)}
+#hud{position:fixed;inset:0;z-index:4;pointer-events:none}
+#status{position:absolute;top:14px;left:14px;display:flex;gap:10px;align-items:center;padding:9px 12px;min-width:225px}
+#portrait{width:43px;height:43px;display:grid;place-items:center;background:#344a42;border:2px solid #d7bb78;font-size:23px;box-shadow:inset 0 0 0 3px #1c2a25}
+#statusText{flex:1}#healthLabel{font-size:10px;color:#eacb8a;letter-spacing:1px;margin-bottom:4px}#healthBar{height:9px;background:#34272b;border:1px solid #9b6b65;width:156px}#healthFill{height:100%;width:100%;background:#d94e4c}#ammo{font-size:10px;color:#e6e6d5;margin-top:5px}
+#mission{position:absolute;left:14px;top:83px;width:236px;padding:10px 12px;border-left:4px solid var(--gold)}#missionTitle{font-size:11px;color:#ffd477;font-weight:bold;letter-spacing:1px;margin-bottom:5px}#missionText{font-size:10px;line-height:1.5;color:#e3e2d6}#objectiveCount{font-size:10px;color:#b6d9a7;margin-top:7px}
+#miniWrap{position:absolute;right:14px;top:14px;padding:6px;width:154px}#miniMap{display:block;width:138px;height:138px;image-rendering:pixelated;border:1px solid #738577;background:#263a36}#miniHint{text-align:center;color:#c7cfbf;font-size:8px;margin-top:5px;letter-spacing:1px}
+#controls{position:absolute;bottom:14px;left:14px;padding:8px 10px;font-size:9px;line-height:1.75;color:#cdd4ca}#controls b{color:#ffd477;font-weight:bold}
+#weaponInfo{position:absolute;bottom:15px;right:15px;padding:9px 12px;text-align:right;font-size:10px;line-height:1.7;color:#cdd4ca}#weaponInfo strong{color:#ffd477;font-size:12px}
+#zoneName{position:absolute;top:18px;left:50%;transform:translateX(-50%);font-size:11px;letter-spacing:3px;color:#fff0c5;text-shadow:2px 2px #15231e;opacity:0;transition:opacity .35s;white-space:nowrap}
+#toast{position:absolute;top:27%;left:50%;transform:translateX(-50%);padding:10px 18px;font-size:11px;color:#ffe0a0;opacity:0;transition:opacity .2s;text-align:center;max-width:85vw}#interactPrompt{position:absolute;bottom:112px;left:50%;transform:translateX(-50%);padding:9px 15px;font-size:10px;color:#ffe3a5;display:none;white-space:nowrap;border-color:#e4bd69}
+#mapScreen,#pauseScreen,#startScreen,#endScreen{position:fixed;inset:0;z-index:10;display:none;align-items:center;justify-content:center;background:rgba(4,9,14,.86);backdrop-filter:blur(4px)}#mapScreen.open,#pauseScreen.open,#startScreen.open,#endScreen.open{display:flex}
+.mapPanel{width:min(1040px,94vw);padding:16px}.mapHeader{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;color:#ffd477;font-weight:bold;letter-spacing:2px;font-size:12px}.mapHeader span:last-child{font-size:9px;color:#bec9bd;letter-spacing:0}.mapContent{display:grid;grid-template-columns:minmax(0,1fr) 180px;gap:14px}.mapContent canvas{display:block;width:100%;height:auto;max-height:68vh;object-fit:contain;image-rendering:pixelated;border:2px solid #b79c63;background:#1b302b}.mapLegend{font-size:9px;line-height:1.8;color:#d4dbcf}.mapLegend h3{font-size:10px;color:#fff0c5;letter-spacing:1px;margin:0 0 7px}.mapLegend b{color:#ffd477}.mapLegend p{margin:0 0 8px}.legendKey{display:inline-block;width:8px;height:8px;margin-right:6px;border:1px solid rgba(255,255,255,.25)}
+#startCard,#pauseCard,#endCard{width:min(570px,92vw);padding:26px;text-align:center;background:linear-gradient(145deg,rgba(21,34,34,.98),rgba(11,18,29,.98));border:2px solid var(--line);box-shadow:0 8px 0 rgba(0,0,0,.45)}
+.eyebrow{font-size:10px;color:#e3c378;letter-spacing:4px}h1{font-size:clamp(28px,6vw,52px);line-height:.98;letter-spacing:2px;color:#fff0c5;text-shadow:4px 4px #4a3826;margin:14px 0 10px}#startCard p,#pauseCard p,#endCard p{font-size:11px;line-height:1.7;color:#cad3c8;max-width:440px;margin:10px auto 18px}button{font:inherit;cursor:pointer;color:#1b211d;background:linear-gradient(#ffe39d,#dca94f);border:2px solid #fff0c3;padding:12px 20px;font-weight:900;letter-spacing:1px;box-shadow:0 4px 0 #72522c}button:hover{filter:brightness(1.1);transform:translateY(-1px)}button:active{transform:translateY(3px);box-shadow:0 1px 0 #72522c}.smallNote{font-size:8px;color:#aeb9ad;margin-top:15px;line-height:1.7}
+#mobileControls{position:fixed;z-index:7;bottom:18px;left:12px;display:none;gap:5px;pointer-events:auto}#mobileControls button{min-width:43px;padding:12px 11px;background:rgba(224,185,101,.88);font-size:16px}#mobileActions{position:fixed;z-index:7;bottom:18px;right:12px;display:none;gap:5px;pointer-events:auto}#mobileActions button{min-width:48px;padding:12px 9px}
+@media(max-width:700px){#mission{top:76px;width:178px;padding:7px 8px}#missionText{font-size:8px}#missionTitle{font-size:9px}#miniWrap{width:116px;padding:4px}#miniMap{width:104px;height:104px}#miniHint{font-size:7px}#controls{display:none}#weaponInfo{bottom:82px;right:8px;font-size:8px}#status{top:8px;left:8px;min-width:178px;padding:6px}#portrait{width:34px;height:34px;font-size:18px}#healthBar{width:118px}#zoneName{top:12px;font-size:8px;letter-spacing:1px}#mobileControls,#mobileActions{display:flex}.mapContent{grid-template-columns:1fr}.mapLegend{display:none}.mapPanel{padding:9px}.mapHeader{font-size:9px}#startCard,#pauseCard,#endCard{padding:18px}}
+</style>
+</head>
+<body>
+<canvas id="game" tabindex="0" aria-label="Top-down pixel action game"></canvas><div id="shade"></div>
+<div id="hud">
+ <div id="status" class="panel"><div id="portrait">✦</div><div id="statusText"><div id="healthLabel">RANGER · FIELD HEALTH</div><div id="healthBar"><div id="healthFill"></div></div><div id="ammo">RIFLE  30 / 180</div></div></div>
+ <div id="mission" class="panel"><div id="missionTitle">✦ OPERATION: DARK SIGNAL</div><div id="missionText">Cross the frontier and disable the enemy signal relays. Watch the ridgelines — and take care on the narrow mountain pass.</div><div id="objectiveCount">RELAYS DISABLED: 0 / 3</div></div>
+ <div id="miniWrap" class="panel"><canvas id="miniMap" width="180" height="180"></canvas><div id="miniHint">[ M ] FULL WORLD MAP</div></div>
+ <div id="zoneName"></div>
+ <div id="controls" class="panel"><b>W A S D</b> Move &nbsp; <b>MOUSE</b> Aim<br><b>CLICK / SPACE</b> Fire &nbsp; <b>R</b> Reload<br><b>SHIFT</b> Sprint &nbsp; <b>E</b> Activate relay<br><b>M</b> World map &nbsp; <b>ESC</b> Pause</div>
+ <div id="weaponInfo" class="panel"><strong>MK-II ASSAULT RIFLE</strong><br>FULL-AUTO · FIELD ISSUE</div>
+ <div id="toast" class="panel"></div><div id="interactPrompt" class="panel">[ E ] DISABLE SIGNAL RELAY</div>
+</div>
+<div id="mapScreen"><div class="mapPanel panel"><div class="mapHeader"><span>FRONTIER ATLAS · OPERATION DARK SIGNAL</span><span>[ M / ESC ] CLOSE</span></div><div class="mapContent"><canvas id="fullMap" width="1000" height="670"></canvas><div class="mapLegend"><h3>SECTOR GUIDE</h3><p><b>01 · GREENHOLLOW</b><br>Abandoned settlement and supply depot.</p><p><b>02 · REDWOOD RIDGE</b><br>Thick canopy, narrow trails, northern relay.</p><p><b>03 · COPPER FLATS</b><br>Open grassland and exposed approaches.</p><p><b>04 · BLACKWATER</b><br>Wide river, marsh edges and guarded bridges.</p><p><b>05 · IRON GATE</b><br>Enemy command post and relay tower.</p><p><b>06 · SUNKEN COURT</b><br>Old stone ruins and the final signal.</p><p><b>07 · DUST AIRFIELD</b><br>Runway, hangars and fuel stores.</p><p><b>08 · STONECROWN PASS</b><br>A narrow mountain climb. Stay on the trail: one side is a deadly drop, the other a sheer rock wall.</p><hr style="border-color:#536455"><p>◆ You<br><span style="color:#f4c76c">✦</span> Signal relay<br><span style="color:#ec7161">●</span> Hostile patrol<br><span style="color:#77c7d0">━</span> River / bridge</p><p>Map reveals the whole battlefield; your view stays centered on the action.</p></div></div></div></div>
+<div id="pauseScreen"><div id="pauseCard" class="panel"><div class="eyebrow">FRONTIER PAUSED</div><h1 style="font-size:34px">HOLD POSITION</h1><p>The patrols are still out there. Take a breath, Ranger.</p><button id="resumeButton">RESUME OPERATION</button><div class="smallNote">WASD MOVE · MOUSE AIM · CLICK FIRE · R WORLD MAP</div></div></div>
+<div id="startScreen" class="open"><div id="startCard"><div class="eyebrow">A TOP-DOWN PIXEL ACTION GAME</div><h1>EVERLIGHT<br>FRONTIER</h1><p>A wide, hand-crafted battlefield. Eight distinct sectors. Three enemy signal relays. Climb Stonecrown Pass on its narrow switchback trail — the cliff edge is dangerous, and the rock wall is solid.</p><button id="startButton">▶ DEPLOY TO THE FRONTIER</button><div class="smallNote">DESIGNED FOR DESKTOP · WASD TO MOVE · MOUSE TO AIM · CLICK TO FIRE<br>PRESS M ANY TIME TO VIEW THE FULL MAP</div></div></div>
+<div id="endScreen"><div id="endCard"><div class="eyebrow">MISSION COMPLETE</div><h1 style="font-size:34px">SIGNAL SILENCED</h1><p>The three relays are down. The frontier is quiet — for now.</p><button id="restartButton" type="button" data-action="redeploy">DEPLOY AGAIN</button></div></div>
+<div id="mobileControls"><button data-key="w">▲</button><button data-key="a">◀</button><button data-key="s">▼</button><button data-key="d">▶</button></div>
+<div id="mobileActions"><button id="mobileFire">FIRE</button><button id="mobileInteract">USE</button></div>
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id);
+const game=$('game'),ctx=game.getContext('2d',{alpha:false});
+const mini=$('miniMap'),mctx=mini.getContext('2d');
+const full=$('fullMap'),fctx=full.getContext('2d');
+const MW=2880,MH=1920,TILE=48;
+let W=900,H=506,zoom=.72,started=false,paused=false,mapOpen=false,gameOver=false,last=0,toastTimer=0,zoneShown='';
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const rand=(a,b=0)=>{let n=Math.sin(a*127.1+b*311.7)*43758.5453123;return n-Math.floor(n)};
+const d2=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const angleDiff=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
+const mixAngle=(a,b,t)=>a+angleDiff(a,b)*t;
+const riverX=y=>1570+190*Math.sin(y*.0031)+72*Math.sin(y*.0084);
+// A narrow switchback route carved into Stonecrown Pass. Positive side = rock wall; negative side = exposed cliff.
+const mountainTrail=[[1000,720],[1085,635],[1180,610],[1260,535],[1245,455],[1325,390],[1395,305],[1355,230],[1440,155]];
+const MOUNTAIN_HALF=37;
+function nearestMountain(x,y){
+ let best={dist:Infinity,side:0,x:mountainTrail[0][0],y:mountainTrail[0][1],index:0};
+ for(let i=0;i<mountainTrail.length-1;i++){
+  const a=mountainTrail[i],b=mountainTrail[i+1],dx=b[0]-a[0],dy=b[1]-a[1],len2=dx*dx+dy*dy;
+  const t=clamp(((x-a[0])*dx+(y-a[1])*dy)/len2,0,1),px=a[0]+dx*t,py=a[1]+dy*t;
+  const dist=Math.hypot(x-px,y-py),side=(dx*(y-a[1])-dy*(x-a[0]))/Math.sqrt(len2);
+  if(dist<best.dist)best={dist,side,x:px,y:py,index:i};
+ }
+ return best;
+}
+const zones=[
+ {name:'GREENHOLLOW · OLD SETTLEMENT',x:520,y:1080,r:400},
+ {name:'REDWOOD RIDGE · NORTHERN WOODS',x:520,y:340,r:500},
+ {name:'COPPER FLATS · OPEN COUNTRY',x:1170,y:820,r:490},
+ {name:'BLACKWATER · RIVER FRONT',x:1650,y:900,r:430},
+ {name:'IRON GATE · ENEMY COMMAND',x:2370,y:430,r:500},
+ {name:'SUNKEN COURT · THE OLD RUINS',x:2170,y:1510,r:450},
+ {name:'DUST AIRFIELD · SOUTHERN SECTOR',x:870,y:1570,r:460},
+ {name:'STONECROWN PASS · HIGH MOUNTAIN TRAIL',x:1280,y:455,r:460}
+];
+const relays=[{x:650,y:280,done:false,name:'NORTH RELAY'},{x:2410,y:390,done:false,name:'IRON GATE RELAY'},{x:2160,y:1510,done:false,name:'SUNKEN RELAY'}];
+let obstacles=[],decor=[],enemies=[],bullets=[],particles=[],falls=[],keys={},mouse={x:W/2,y:H/2,down:false};
+const player={x:520,y:1260,vx:0,vy:0,angle:0,hp:100,maxHp:100,ammo:30,reserve:180,reload:0,fireCd:0,walk:0,bob:0,flash:0,invuln:0,bump:0,bumpCooldown:0,fallCooldown:0};
+let camera={x:player.x,y:player.y};
+
+function resize(){
+ const d=window.devicePixelRatio||1;
+ W=Math.max(640,Math.floor(window.innerWidth/Math.min(1.6,Math.max(1,d))));
+ H=Math.max(360,Math.floor(window.innerHeight/Math.min(1.6,Math.max(1,d))));
+ game.width=W;game.height=H;game.style.width='100%';game.style.height='100%';
+ ctx.imageSmoothingEnabled=false;zoom=clamp(Math.min(W/960,H/540)*.79,.48,.9);
+}
+window.addEventListener('resize',resize);resize();
+
+function zoneFor(x,y){
+ if(nearestMountain(x,y).dist<155)return 7;
+ if(x<920&&y<700)return 1;
+ if(x<940&&y>1250)return 6;
+ if(x>1900&&y>1120)return 5;
+ if(x>1970&&y<900)return 4;
+ if(Math.abs(x-riverX(y))<220)return 3;
+ if(x>1300&&x<2000)return 2;
+ if(x<920&&y>780&&y<1330)return 0;
+ return 2;
+}
+function nearPath(x,y){
+ const paths=[[[520,1080],[540,840],[720,700],[980,690],[1260,680],[1450,580],[1780,560],[2030,500],[2350,430]],[[520,1080],[420,820],[440,600],[520,390],[650,280]],[[520,1080],[760,1190],[1000,1370],[1110,1590],[870,1570]],[[1450,580],[1590,770],[1740,1040],[1900,1260],[2160,1510]],[[1780,560],[1940,800],[1990,1050],[2160,1510]],mountainTrail];
+ for(const path of paths){for(let i=0;i<path.length-1;i++){const a={x:path[i][0],y:path[i][1]},b={x:path[i+1][0],y:path[i+1][1]};const dx=b.x-a.x,dy=b.y-a.y,t=clamp(((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy),0,1);if(Math.hypot(x-a.x-dx*t,y-a.y-dy*t)<30)return true;}}
+ return false;
+}
+function addObstacle(x,y,r,type='solid'){obstacles.push({x,y,r,type});}
+function poly(c,pts,fill){c.beginPath();c.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)c.lineTo(pts[i][0],pts[i][1]);c.closePath();c.fillStyle=fill;c.fill();}
+function strokePath(c,pts,color,width){c.beginPath();pts.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.strokeStyle=color;c.lineWidth=width;c.lineCap='round';c.lineJoin='round';c.stroke();}
+function offsetPolyline(points,offset){
+ const out=[];
+ for(let i=0;i<points.length;i++){
+  const prev=points[Math.max(0,i-1)],next=points[Math.min(points.length-1,i+1)],dx=next[0]-prev[0],dy=next[1]-prev[1],len=Math.hypot(dx,dy)||1;
+  const nx=-dy/len,ny=dx/len;out.push([points[i][0]+nx*offset,points[i][1]+ny*offset]);
+ }
+ return out;
+}
+function drawStrip(c,a,b,fill){c.beginPath();a.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));for(let i=b.length-1;i>=0;i--)c.lineTo(b[i][0],b[i][1]);c.closePath();c.fillStyle=fill;c.fill();}
+function drawMountainMass(c,cx,cy,sx,sy,seed=0){
+ const shape=[[-.53,.12],[-.43,-.18],[-.22,-.48],[-.05,-.62],[.13,-.42],[.34,-.52],[.55,-.16],[.49,.22],[.24,.42],[-.22,.45],[-.48,.3]];
+ const pts=shape.map(([x,y])=>[cx+x*sx,cy+y*sy]);
+ c.fillStyle='rgba(4,10,12,.48)';c.beginPath();c.ellipse(cx+24,cy+37,sx*.55,sy*.30,-.05,0,Math.PI*2);c.fill();
+ poly(c,pts.map(([x,y])=>[x+7,y+15]),'#293631');
+ poly(c,pts,'#4c5a54');
+ // Broad lit upper slope and a darker right-facing plane create a raised, faceted summit.
+ poly(c,[pts[0],pts[1],pts[2],pts[3],pts[4],pts[6],pts[7],pts[8],pts[9],pts[10]],'#65736a');
+ poly(c,[pts[3],pts[4],pts[5],pts[6],pts[7],pts[8],[cx+sx*.08,cy+sy*.08]],'#394943');
+ poly(c,[pts[0],pts[1],pts[2],pts[3],[cx-sx*.02,cy-sy*.13],[cx-sx*.22,cy+sy*.12]],'#899486');
+ poly(c,[[cx-sx*.11,cy-sy*.45],[cx-sx*.02,cy-sy*.61],[cx+sx*.13,cy-sy*.42],[cx+sx*.2,cy-sy*.32],[cx+sx*.04,cy-sy*.25]],'#c1c4ae');
+ poly(c,[[cx+sx*.14,cy-sy*.42],[cx+sx*.34,cy-sy*.52],[cx+sx*.44,cy-sy*.21],[cx+sx*.28,cy-sy*.04]],'#798276');
+ // Broken ledges and crevices.
+ for(let i=0;i<5;i++){const x=cx+(rand(seed,i)-.5)*sx*.7,y=cy+(rand(seed+9,i)-.35)*sy*.45;c.fillStyle=i%2?'#9aa08c':'#303d38';c.fillRect(x,y,8+rand(i,seed)*18,3+rand(seed,i+3)*5);}
+}
+function drawMountainBackdrop(c){
+ // The lower side of the trail falls into a shadowed ravine with exposed strata.
+ const cliffInner=offsetPolyline(mountainTrail,-43),cliffOuter=offsetPolyline(mountainTrail,-205);
+ drawStrip(c,cliffInner,cliffOuter,'#273733');
+ drawStrip(c,offsetPolyline(mountainTrail,-77),cliffOuter,'#34433e');
+ drawStrip(c,offsetPolyline(mountainTrail,-118),offsetPolyline(mountainTrail,-184),'#41504a');
+ strokePath(c,offsetPolyline(mountainTrail,-65),'#66736a',8);
+ strokePath(c,offsetPolyline(mountainTrail,-112),'#52615a',5);
+ strokePath(c,offsetPolyline(mountainTrail,-167),'#202d2a',7);
+ // High fractured wall on the opposite side of the route.
+ drawStrip(c,offsetPolyline(mountainTrail,42),offsetPolyline(mountainTrail,190),'#3d4b44');
+ drawStrip(c,offsetPolyline(mountainTrail,76),offsetPolyline(mountainTrail,170),'#58665a');
+ strokePath(c,offsetPolyline(mountainTrail,48),'#283631',12);
+ strokePath(c,offsetPolyline(mountainTrail,80),'#879080',5);
+ // Large angular summits sit above the route; highlights fall from the upper-left.
+ const placements=[[-20,95,180,145],[145,112,210,165],[290,116,190,155],[405,90,185,150],[520,50,215,170],[630,25,190,150],[760,-5,210,165]];
+ for(let i=0;i<placements.length;i++){
+  const [along,off,sx,sy]=placements[i];
+  const p=pointAlongMountain(along,off);drawMountainMass(c,p[0],p[1],sx,sy,i+13);
+ }
+ // A lower scree slope and distant switchback shadows add depth beneath the exposed edge.
+ for(let i=0;i<70;i++){
+  const along=rand(i,201)*780,off=-75-rand(i,202)*112,p=pointAlongMountain(along,off),size=8+rand(i,203)*23;
+  c.fillStyle=rand(i,204)>.5?'#56635a':'#34413b';c.fillRect(p[0],p[1],size,size*.45);
+  c.fillStyle='rgba(177,181,157,.45)';c.fillRect(p[0]+2,p[1],size*.45,2);
+ }
+}
+function pointAlongMountain(distance,offset=0){
+ let remain=distance;
+ for(let i=0;i<mountainTrail.length-1;i++){
+  const a=mountainTrail[i],b=mountainTrail[i+1],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);
+  if(remain<=len||i===mountainTrail.length-2){const t=clamp(remain/len,0,1),nx=-dy/len,ny=dx/len;return [a[0]+dx*t+nx*offset,a[1]+dy*t+ny*offset];}remain-=len;
+ }
+ return mountainTrail[mountainTrail.length-1].slice();
+}
+function drawMountainTrail(c){
+ // Layered stone causeway: a dark retaining edge, weathered road bed, pale worn crown.
+ strokePath(c,mountainTrail,'#202d29',92);
+ strokePath(c,mountainTrail,'#625d4c',82);
+ strokePath(c,mountainTrail,'#95896d',68);
+ strokePath(c,mountainTrail,'#b1a17b',51);
+ strokePath(c,mountainTrail,'rgba(224,211,169,.48)',4);
+ strokePath(c,offsetPolyline(mountainTrail,34),'#3d4841',7);
+ strokePath(c,offsetPolyline(mountainTrail,-34),'#302f2a',5);
+ // Uneven paving slabs make the path feel built into the mountainside.
+ let along=22;for(let i=0;i<46;i++){
+  const p=pointAlongMountain(along,Math.sin(i*1.8)*10),w=10+(i%3)*4;
+  c.fillStyle=i%2?'#746e5b':'#c0af88';c.fillRect(p[0]-w/2,p[1]-3,w,5);
+  c.fillStyle='rgba(42,48,42,.45)';c.fillRect(p[0]-w/2,p[1]+2,w,2);along+=17;
+ }
+ // Jagged overhanging boulders on the inner wall. The continuous wall collision is also active.
+ for(let i=0;i<9;i++){
+  const p=pointAlongMountain(65+i*84,72+(i%2)*12),sz=42+(i%3)*13;
+  drawRock(c,p[0],p[1],sz);
+ }
+ // Exposed cliff lip: broken pale rim above a deep, dark drop.
+ strokePath(c,offsetPolyline(mountainTrail,-42),'#a5a28b',5);
+ strokePath(c,offsetPolyline(mountainTrail,-48),'#182722',4);
+ for(let i=0;i<18;i++){
+  const p=pointAlongMountain(25+i*42,-54-(i%3)*5);c.fillStyle=i%2?'#b0aa8e':'#5e6960';c.fillRect(p[0]-4,p[1]-2,9,5);
+ }
+}
+function drawTree(c,x,y,s,kind=0){
+ c.fillStyle='rgba(5,12,8,.38)';c.beginPath();c.ellipse(x+7,y+11,s*.76,s*.47,-.08,0,Math.PI*2);c.fill();
+ // Trunk and raised canopy layers, each with a shaded lower-right face.
+ c.fillStyle='#1c2b23';c.fillRect(x-s*.15+5,y+s*.02+8,s*.32,s*.35);
+ c.fillStyle='#71543a';c.fillRect(x-s*.13,y+s*.02,s*.25,s*.3);c.fillStyle='#a27a4d';c.fillRect(x-s*.1,y+s*.04,s*.09,s*.22);
+ c.fillStyle=kind===1?'#263d31':kind===2?'#35463e':'#203a2b';c.fillRect(x-s*.55+5,y-s*.3+7,s*1.12,s*.86);
+ c.fillStyle=kind===1?'#3f5e41':kind===2?'#566254':'#355b38';c.fillRect(x-s*.58,y-s*.42,s*1.08,s*.8);c.fillRect(x-s*.18,y-s*.65,s*.94,s*.77);
+ c.fillStyle=kind===1?'#66805a':kind===2?'#8f927b':'#57804a';c.fillRect(x-s*.33,y-s*.55,s*.46,s*.27);c.fillRect(x+s*.18,y-s*.38,s*.29,s*.24);
+ c.fillStyle='rgba(180,196,126,.38)';c.fillRect(x-s*.26,y-s*.52,s*.2,s*.11);
+ c.fillStyle='rgba(13,28,19,.45)';c.fillRect(x+s*.32,y-s*.05,s*.16,s*.25);
+ addObstacle(x,y+3,s*.49,'tree');
+}
+function drawHouse(c,x,y,w,h,roof='#674b37',wall='#a58a62',kind='house'){
+ c.fillStyle='rgba(4,9,8,.4)';c.fillRect(x-w/2+12,y-h/2+17,w+5,h+8);
+ // side walls sit below the roof, giving the building a visible footprint and height.
+ poly(c,[[x-w/2,y-h/2+4],[x+w/2,y-h/2+4],[x+w/2+8,y-h/2+15],[x+w/2+8,y+h/2+8],[x-w/2,y+h/2+8]],'#3f4035');
+ c.fillStyle='#493f32';c.fillRect(x-w/2,y-h/2,w,h);
+ c.fillStyle=wall;c.fillRect(x-w/2+5,y-h/2+5,w-10,h-10);
+ poly(c,[[x-w/2+5,y+h/2-8],[x+w/2-5,y+h/2-8],[x+w/2+8,y+h/2+8],[x-w/2,y+h/2+8]],'#514d3e');
+ // Roof ridge and two sloped planes.
+ poly(c,[[x-w/2-7,y-h/2+2],[x-w*.08,y-h/2-19],[x+w/2+7,y-h/2+2],[x+w/2,y-h/2+20],[x-w/2,y-h/2+20]],roof);
+ poly(c,[[x-w/2-7,y-h/2+2],[x-w*.08,y-h/2-19],[x,y-h/2+8],[x-w/2,y-h/2+20]],'#a27b52');
+ poly(c,[[x,y-h/2+8],[x+w/2+7,y-h/2+2],[x+w/2,y-h/2+20],[x,y-h/2+20]],'#463c32');
+ c.fillStyle=kind==='bunker'?'#72776b':'#8d7351';c.fillRect(x-w/2+7,y-h/2+20,w-14,5);
+ c.fillStyle='#d9ad58';c.fillRect(x-w*.24,y-h*.05,w*.18,h*.2);c.fillRect(x+w*.1,y-h*.05,w*.18,h*.2);
+ c.fillStyle='#272c29';c.fillRect(x-w*.08,y+h*.15,w*.2,h*.35);
+ c.fillStyle='rgba(255,226,145,.7)';c.fillRect(x-w*.21,y-h*.02,w*.12,h*.12);c.fillRect(x+w*.12,y-h*.02,w*.12,h*.12);
+ addObstacle(x,y,Math.max(w,h)*.46,kind);
+}
+function drawRock(c,x,y,s){
+ const pts=[[-.48,.03],[-.37,-.35],[-.12,-.52],[.19,-.47],[.48,-.16],[.42,.28],[.12,.47],[-.34,.36]].map(([a,b])=>[x+a*s,y+b*s]);
+ c.fillStyle='rgba(2,8,8,.42)';c.beginPath();c.ellipse(x+8,y+s*.22,s*.58,s*.32,-.08,0,Math.PI*2);c.fill();
+ // Dark lower extrusion appears on the bottom and right edges.
+ poly(c,pts.map(([px,py])=>[px+7,py+13]),'#2e3834');
+ poly(c,pts,'#4a554f');
+ poly(c,[pts[0],pts[1],pts[2],pts[3],pts[4],[x+s*.18,y+s*.03],[x-s*.12,y+s*.18]],'#778176');
+ poly(c,[pts[3],pts[4],pts[5],pts[6],[x+s*.08,y+s*.18]],'#3e4943');
+ poly(c,[pts[0],pts[1],pts[2],[x-s*.02,y-s*.13],[x-s*.22,y+s*.08]],'#929989');
+ c.fillStyle='#aab09a';c.fillRect(x-s*.17,y-s*.31,s*.19,s*.07);c.fillRect(x+s*.06,y-s*.28,s*.12,s*.05);
+ c.fillStyle='#303b35';c.fillRect(x+s*.18,y+s*.12,s*.12,s*.1);
+ addObstacle(x,y+3,s*.46,'rock');
+}
+function drawBunker(c,x,y,w,h){
+ c.fillStyle='rgba(2,8,8,.42)';c.fillRect(x-w/2+12,y-h/2+14,w+10,h+12);
+ poly(c,[[x-w/2,y-h/2],[x+w/2,y-h/2],[x+w/2+9,y-h/2+12],[x+w/2+9,y+h/2+8],[x-w/2,y+h/2+8]],'#39443d');
+ c.fillStyle='#626d63';c.fillRect(x-w/2,y-h/2,w,h);
+ c.fillStyle='#899184';c.fillRect(x-w/2+6,y-h/2+5,w-12,7);
+ poly(c,[[x-w/2,y-h/2],[x-w/2+8,y-h/2-8],[x+w/2+8,y-h/2-8],[x+w/2,y-h/2]],'#a0a18a');
+ c.fillStyle='#303d36';c.fillRect(x-w*.2,y-h*.02,w*.4,h*.4);
+ c.fillStyle='#bd8e49';c.fillRect(x-w*.2,y-h*.02,w*.4,4);
+ addObstacle(x,y,Math.max(w,h)*.48,'bunker');
+}
+function buildWorld(){
+ const m=document.createElement('canvas');m.width=MW;m.height=MH;const c=m.getContext('2d');c.imageSmoothingEnabled=false;
+ // Continuous terrain with seven broad colour regions; no visible block-grid pattern.
+ c.fillStyle='#547448';c.fillRect(0,0,MW,MH);
+ for(let y=0;y<MH;y+=TILE)for(let x=0;x<MW;x+=TILE){
+  const z=zoneFor(x+TILE/2,y+TILE/2);let colors;
+  if(z===1)colors=['#3d6342','#426a43','#4b7045','#395b3d'];
+  else if(z===4)colors=['#4c5143','#555344','#5c5543','#4a4d40'];
+  else if(z===5)colors=['#77745c','#807c60','#6e705a','#898267'];
+  else if(z===6)colors=['#8c805a','#9a895d','#857957','#a08f61'];
+  else if(z===3)colors=['#536e54','#5b7859','#4f6b53','#60765b'];
+  else if(z===2)colors=['#647d4b','#6a824d','#5c7848','#71834f'];
+  else colors=['#66824d','#71894f','#5e7b49','#6c8551'];
+  c.fillStyle=colors[Math.floor(rand(x/TILE,y/TILE)*colors.length)];c.fillRect(x,y,TILE,TILE);
+  const n=2+Math.floor(rand(x+17,y+53)*5);
+  for(let k=0;k<n;k++){let px=x+rand(x+k*3,y+4)*TILE,py=y+rand(x+8,y+k*9)*TILE;c.fillStyle=colors[Math.floor(rand(k+x,y+9)*colors.length)];c.fillRect(px,py,2+rand(k,y)*5,2+rand(y,k)*4);}
+ }
+ // Textured woodland masses and broad marsh clearings.
+ for(let i=0;i<220;i++){
+  let x=90+rand(i,31)*850,y=45+rand(i,32)*660;
+  if(Math.hypot(x-650,y-280)<90||nearPath(x,y))continue;
+  if(rand(i,33)>.14){drawTree(c,x,y,24+rand(i,34)*18,0);decor.push({x,y,type:'tree'});}
+ }
+ for(let i=0;i<120;i++){
+  let x=120+rand(i,61)*870,y=1200+rand(i,62)*650;
+  if(nearPath(x,y))continue;
+  c.fillStyle=rand(i,63)>.5?'#a79a64':'#6e8255';c.fillRect(x,y,10+rand(i,64)*24,4+rand(i,65)*9);
+ }
+ // Stonecrown Pass: broad, faceted summits and a deep ravine create true height cues.
+ drawMountainBackdrop(c);
+ // River: organic banks and water corridor with changing width.
+ c.save();c.beginPath();for(let y=-80;y<=MH+100;y+=20){let x=riverX(y)-100;if(y===-80)c.moveTo(x,y);else c.lineTo(x,y);}for(let y=MH+100;y>=-80;y-=20)c.lineTo(riverX(y)+100,y);c.closePath();c.fillStyle='#927e54';c.fill();
+ c.beginPath();for(let y=-80;y<=MH+100;y+=18){let x=riverX(y)-70;if(y===-80)c.moveTo(x,y);else c.lineTo(x,y);}for(let y=MH+100;y>=-80;y-=18)c.lineTo(riverX(y)+70,y);c.closePath();c.fillStyle='#2f7880';c.fill();
+ c.strokeStyle='#69a8a0';c.lineWidth=5;c.beginPath();for(let y=-80;y<=MH+100;y+=30){let x=riverX(y)-27;if(y===-80)c.moveTo(x,y);else c.lineTo(x,y);}c.stroke();
+ for(let i=0;i<260;i++){let y=rand(i,70)*MH,x=riverX(y)+(rand(i,71)-.5)*118;c.fillStyle=rand(i,72)>.5?'#55989a':'#286874';c.fillRect(x,y,5+rand(i,73)*20,2+rand(i,74)*4);}
+ c.restore();
+ // Roads and trails form a connected network through the entire world.
+ function road(points,width=44){c.lineCap='round';c.lineJoin='round';c.beginPath();points.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.strokeStyle='#574e3b';c.lineWidth=width+12;c.stroke();c.strokeStyle='#a18b5e';c.lineWidth=width;c.stroke();c.strokeStyle='rgba(218,196,139,.36)';c.lineWidth=3;c.setLineDash([14,18]);c.stroke();c.setLineDash([]);}
+ road([[520,1080],[540,840],[720,700],[980,690],[1260,680],[1450,580],[1780,560],[2030,500],[2350,430]],48);
+ road([[520,1080],[420,820],[440,600],[520,390],[650,280]],38);
+ road([[520,1080],[760,1190],[1000,1370],[1110,1590],[870,1570]],40);
+ road([[1450,580],[1590,770],[1740,1040],[1900,1260],[2160,1510]],38);
+ road([[1780,560],[1940,800],[1990,1050],[2160,1510]],34);
+ // Gravel shoulders, little trackside detail.
+ for(let i=0;i<180;i++){let x=rand(i,80)*MW,y=rand(i,81)*MH;if(nearPath(x,y)){c.fillStyle=rand(i,82)>.5?'#827958':'#b09b68';c.fillRect(x,y,4+rand(i,83)*8,3+rand(i,84)*6);}}
+ // Three stout timber bridges cross the river.
+ for(const by of [520,1120,1650]){
+  const bx=riverX(by);c.fillStyle='#253c3c';c.fillRect(bx-121,by-38,242,76);c.fillStyle='#896a45';c.fillRect(bx-112,by-30,224,60);c.fillStyle='#b18a59';c.fillRect(bx-106,by-25,212,9);c.fillRect(bx-106,by+16,212,9);
+  for(let k=0;k<12;k++){c.fillStyle=k%2?'#745637':'#9f7b4b';c.fillRect(bx-100+k*18,by-14,11,28);}
+  c.fillStyle='#4f4939';c.fillRect(bx-123,by-42,7,84);c.fillRect(bx+116,by-42,7,84);
+ }
+ // The climbing path is layered above the mountain relief and meets the main frontier road.
+ drawMountainTrail(c);
+ // Greenhollow settlement: old cabins, depot, square and defensive barricades.
+ drawHouse(c,410,1000,112,78,'#6b4839','#ad9163');drawHouse(c,585,990,122,82,'#674533','#b49a70');
+ drawHouse(c,680,1120,94,70,'#624333','#9e885f');drawHouse(c,380,1190,102,74,'#76503a','#b59a70');
+ drawHouse(c,520,875,100,68,'#74503c','#a9906b');drawBunker(c,520,1090,90,65);
+ c.fillStyle='#b5a278';c.fillRect(470,1035,108,82);c.fillStyle='#8b7b5b';c.fillRect(485,1050,78,52);c.fillStyle='#6b988c';c.fillRect(515,1068,18,18);
+ for(let i=0;i<10;i++){let x=300+rand(i,91)*460,y=860+rand(i,92)*390;if(nearPath(x,y)||Math.hypot(x-520,y-1080)<180)continue;drawTree(c,x,y,16+rand(i,93)*9,0);}
+ // Northern ridge relay site and watch post.
+ drawBunker(c,720,220,100,70);drawHouse(c,390,470,88,62,'#3d4b3d','#66745b','bunker');
+ for(let i=0;i<7;i++){let x=690+i*31,y=330+Math.sin(i)*22;c.fillStyle='#344b36';c.fillRect(x,y,18,34);c.fillStyle='#65734b';c.fillRect(x+3,y+3,12,13);addObstacle(x+9,y+17,13,'crate');}
+ // Copper flats: abandoned farm lines, watchtowers and rock outcrops.
+ for(let i=0;i<30;i++){let x=920+rand(i,111)*500,y=330+rand(i,112)*1000;if(Math.abs(x-riverX(y))<160)continue;c.fillStyle='#887c52';c.fillRect(x,y,20+rand(i,113)*30,4);c.fillStyle='#a69564';c.fillRect(x,y+5,18+rand(i,114)*20,3);}
+ for(let i=0;i<26;i++){let x=920+rand(i,121)*570,y=250+rand(i,122)*1300;if(nearPath(x,y)||Math.abs(x-riverX(y))<155)continue;drawRock(c,x,y,17+rand(i,123)*22);}
+ // Iron Gate enemy command post: layered perimeter walls, towers, hangars and yard.
+ c.fillStyle='#393d35';c.fillRect(2130,180,590,570);c.fillStyle='#5e5a48';c.fillRect(2150,200,550,530);c.fillStyle='#4d5144';c.fillRect(2180,230,490,470);
+ c.fillStyle='#363c36';c.fillRect(2200,255,450,420);c.fillStyle='#77735b';c.fillRect(2210,265,430,10);c.fillRect(2210,655,430,10);c.fillRect(2210,265,10,400);c.fillRect(2630,265,10,400);
+ // internal roads and structures
+ drawBunker(c,2290,335,128,82);drawHouse(c,2490,315,142,88,'#4b493d','#777663','bunker');drawHouse(c,2350,555,136,86,'#514a3c','#777866','bunker');
+ drawBunker(c,2540,560,118,78);c.fillStyle='#b24e42';c.fillRect(2190,440,95,22);c.fillStyle='#d6b16c';c.fillRect(2200,445,72,12);
+ // watch towers at corners
+ for(const [x,y] of [[2200,260],[2640,260],[2200,665],[2640,665]]){c.fillStyle='#343b33';c.fillRect(x-25,y-25,50,50);c.fillStyle='#8a8468';c.fillRect(x-18,y-18,36,36);c.fillStyle='#454d42';c.fillRect(x-7,y-7,14,14);addObstacle(x,y,29,'tower');}
+ // roadblock at the main gate
+ c.fillStyle='#bd6147';c.fillRect(2126,440,66,15);c.fillStyle='#e1bd79';c.fillRect(2140,443,8,9);c.fillRect(2167,443,8,9);addObstacle(2157,448,28,'barrier');
+ // South-eastern sunken court: broken stone, pillars, a central dais.
+ c.fillStyle='#686852';c.fillRect(1980,1345,390,300);c.fillStyle='#89856b';c.fillRect(2000,1365,350,260);
+ c.fillStyle='#554f43';c.fillRect(2070,1425,220,142);c.fillStyle='#a59a79';c.fillRect(2090,1445,180,102);c.fillStyle='#686451';c.fillRect(2120,1475,120,42);c.fillStyle='#a6a180';c.fillRect(2140,1490,80,18);
+ for(const [x,y] of [[2050,1395],[2300,1395],[2050,1590],[2300,1590],[2110,1370],[2240,1620]]){c.fillStyle='#514f43';c.fillRect(x-15,y-20,30,40);c.fillStyle='#9b9474';c.fillRect(x-12,y-18,24,9);addObstacle(x,y,19,'pillar');}
+ for(let i=0;i<42;i++){let x=1970+rand(i,141)*430,y=1320+rand(i,142)*360;if(Math.hypot(x-2170,y-1510)<85)continue;drawRock(c,x,y,13+rand(i,143)*21);}
+ // Southern airfield with runway, hangars and fuel drums.
+ c.fillStyle='#5d604d';c.fillRect(650,1460,520,160);c.fillStyle='#414c46';c.fillRect(675,1475,470,130);c.fillStyle='#b1a47b';c.fillRect(698,1537,424,5);
+ for(let i=0;i<11;i++)c.fillRect(710+i*37,1530,18,17);
+ drawHouse(c,760,1400,130,85,'#6b5640','#8d866b','bunker');drawHouse(c,1040,1680,145,90,'#6b5640','#8d866b','bunker');
+ for(const [x,y] of [[900,1450],[930,1450],[970,1690],[1000,1690],[690,1650]]){c.fillStyle='#a74d3d';c.fillRect(x-10,y-12,20,24);c.fillStyle='#d9b56e';c.fillRect(x-7,y-9,14,4);addObstacle(x,y,13,'drum');}
+ // Relay towers are distinct landmarks and safely stand above nearby terrain.
+ for(const r of relays){c.fillStyle='rgba(10,15,12,.28)';c.fillRect(r.x-29,r.y+17,66,20);c.fillStyle='#4b5249';c.fillRect(r.x-23,r.y-27,46,51);c.fillStyle='#9c9a7b';c.fillRect(r.x-17,r.y-20,34,7);c.fillStyle='#d7be79';c.fillRect(r.x-4,r.y-67,8,43);c.fillRect(r.x-29,r.y-70,58,5);c.fillStyle='#df725a';c.fillRect(r.x-8,r.y-83,16,10);addObstacle(r.x,r.y,29,'relay');}
+ // small details: shrubs, grass clumps, crates and field markers
+ for(let i=0;i<450;i++){
+  let x=rand(i,151)*MW,y=rand(i,152)*MH;
+  if(Math.abs(x-riverX(y))<135||nearPath(x,y)||obstacles.some(o=>Math.hypot(x-o.x,y-o.y)<o.r+15))continue;
+  const z=zoneFor(x,y);
+  if(i%3===0){c.fillStyle=z===5?'#827f68':z===6?'#b0a06c':'#4b7142';c.fillRect(x,y,4+rand(i,153)*12,3+rand(i,154)*6);}
+  else if(i%5===0){c.fillStyle='#4a563f';c.fillRect(x,y,10,7);c.fillStyle='#68764e';c.fillRect(x+2,y-3,6,5);}
+ }
+ return m;
+}
+const worldMap=buildWorld();
+
+function spawnEnemies(){
+ const groups=[
+  [720,220,5,95],[2380,465,9,150],[2150,1510,6,120],[1560,930,4,120],[930,1570,3,110]
+ ];
+ for(const [cx,cy,count,spread] of groups){for(let i=0;i<count;i++){
+  const a=rand(i+cx,cy)*Math.PI*2,r=40+rand(i+7,cx)*spread;
+  enemies.push({x:cx+Math.cos(a)*r,y:cy+Math.sin(a)*r,vx:0,vy:0,angle:Math.PI,hp:48,maxHp:48,walk:rand(i,8)*6,fire:1+rand(i,9)*2,alert:false,dead:false,hit:0,phase:rand(i,10)*8});
+ }}
+}
+spawnEnemies();
+function blocked(x,y,r){
+ if(x<35||y<35||x>MW-35||y>MH-35)return true;
+ // River is impassable except at marked bridge decks.
+ if(Math.abs(x-riverX(y))<66&&!([520,1120,1650].some(by=>Math.abs(y-by)<42)))return true;
+ const ridge=nearestMountain(x,y);if(ridge.dist<125&&ridge.side>MOUNTAIN_HALF-3)return true;
+ for(const o of obstacles){if(Math.hypot(x-o.x,y-o.y)<r+o.r*.72)return true;}
+ return false;
+}
+function moveActor(a,dx,dy,r){let hit=false,nx=a.x+dx,ny=a.y;if(!blocked(nx,ny,r))a.x=nx;else hit=true;nx=a.x;ny=a.y+dy;if(!blocked(nx,ny,r))a.y=ny;else hit=true;if(hit&&a===player){a.bump=.16;if(a.bumpCooldown<=0){particles.push({x:a.x,y:a.y,vx:(rand(a.x,a.y)-.5)*45,vy:(rand(a.y,a.x)-.5)*45,life:.22,size:4,color:'#c5b58c'});a.bumpCooldown=.22;}}}
+function showToast(msg){const el=$('toast');el.textContent=msg;el.style.opacity=1;toastTimer=2.1;}
+function setZone(){let z=zoneFor(player.x,player.y),name=zones[z]?.name||'THE FRONTIER';if(name!==zoneShown){zoneShown=name;$('zoneName').textContent=name;$('zoneName').style.opacity=1;setTimeout(()=>{$('zoneName').style.opacity=0},1800);}}
+function reload(){if(player.reload>0||player.ammo===30||player.reserve<=0)return;player.reload=1.05;showToast('RELOADING MAGAZINE');}
+function start(){started=true;paused=false;$('startScreen').classList.remove('open');$('hud').style.display='block';game.focus();last=performance.now();}
+function openMap(){mapOpen=!mapOpen;$('mapScreen').classList.toggle('open',mapOpen);if(mapOpen){drawFullMap();mouse.down=false;}}
+function pause(){if(!started||gameOver)return;paused=!paused;$('pauseScreen').classList.toggle('open',paused);mouse.down=false;}
+function activateRelay(){
+ let nearest=null,dist=Infinity;for(const r of relays){if(r.done)continue;let d=Math.hypot(player.x-r.x,player.y-r.y);if(d<95&&d<dist){nearest=r;dist=d;}}
+ if(!nearest){showToast('MOVE CLOSER TO A SIGNAL RELAY');return;}
+ nearest.done=true;particles.push(...Array.from({length:34},(_,i)=>({x:nearest.x,y:nearest.y,vx:(rand(i,5)-.5)*170,vy:(rand(i,6)-.5)*170,life:.9,size:3+rand(i,7)*4,color:'#f5d17d'})));
+ const done=relays.filter(r=>r.done).length;$('objectiveCount').textContent=`RELAYS DISABLED: ${done} / 3`;
+ showToast(`${nearest.name} DISABLED`);
+ if(done===3){gameOver=true;setTimeout(()=>$('endScreen').classList.add('open'),850);}
+}
+function shoot(){
+ if(!started||paused||mapOpen||gameOver||player.fireCd>0||player.reload>0)return;
+ if(player.ammo<=0){reload();return;}
+ player.ammo--;player.fireCd=.115;player.flash=.075;
+ const dir=player.angle,spread=(rand(performance.now(),3)-.5)*.045;
+ const a=dir+spread,sx=player.x+Math.cos(a)*28,sy=player.y+Math.sin(a)*28;
+ bullets.push({x:sx,y:sy,vx:Math.cos(a)*790,vy:Math.sin(a)*790,life:1.05,from:'player',damage:25});
+ particles.push({x:sx,y:sy,vx:Math.cos(a)*65,vy:Math.sin(a)*65,life:.09,size:7,color:'#ffd97d'});
+}
+function enemyShoot(e){const a=Math.atan2(player.y-e.y,player.x-e.x)+(rand(e.x,e.y)-.5)*.07;const sx=e.x+Math.cos(a)*20,sy=e.y+Math.sin(a)*20;bullets.push({x:sx,y:sy,vx:Math.cos(a)*390,vy:Math.sin(a)*390,life:2.5,from:'enemy',damage:8});e.fire=1.2+rand(e.x,e.y)*1.0;}
+function damagePlayer(n){if(player.invuln>0||gameOver)return;player.hp-=n;player.invuln=.35;$('healthFill').style.width=clamp(player.hp,0,100)+'%';if(player.hp<=0){player.hp=0;gameOver=true;$('endCard').innerHTML='<div class="eyebrow">RANGER DOWN</div><h1 style="font-size:34px">MISSION FAILED</h1><p>The frontier is still contested. Re-enter the battlefield and try a different route.</p><button type="button" data-action="redeploy">REDEPLOY</button>';$('endScreen').classList.add('open');}}
+function checkMountainFall(){
+ if(player.fallCooldown>0)return;
+ const ridge=nearestMountain(player.x,player.y);
+ if(ridge.dist<130&&ridge.side< -MOUNTAIN_HALF){
+  // Snap back to the last safe ledge, but apply a severe fall penalty.
+  falls.push({x:player.x,y:player.y,angle:player.angle,life:.48,maxLife:.48});
+  player.x=ridge.x;player.y=ridge.y;player.vx=0;player.vy=0;player.fallCooldown=2.0;player.bump=.28;
+  player.invuln=0;damagePlayer(48);player.invuln=1.0;
+  for(let i=0;i<18;i++)particles.push({x:player.x,y:player.y,vx:(rand(i,31)-.5)*190,vy:(rand(i,32)-.5)*190,life:.65,size:4+rand(i,33)*4,color:i%2?'#aab09a':'#59635c'});
+  showToast('YOU FELL FROM STONECROWN PASS · 48 DAMAGE');
+ }
+}
+function resetGame(){
+ // Redeploy in-place. A hard page reload is unreliable in embedded previews and
+ // would unnecessarily rebuild the static world; reset only the mutable run state.
+ Object.assign(player,{
+  x:520,y:1260,vx:0,vy:0,angle:0,hp:100,maxHp:100,
+  ammo:30,reserve:180,reload:0,fireCd:0,walk:0,bob:0,flash:0,
+  invuln:0,bump:0,bumpCooldown:0,fallCooldown:0
+ });
+ relays.forEach(r=>{r.done=false;});
+ enemies.length=0;
+ spawnEnemies();
+ bullets.length=0;
+ particles.length=0;
+ falls.length=0;
+ keys=Object.create(null);
+ mouse.down=false;
+ mouse.x=W/2;mouse.y=H/2;
+ camera.x=player.x;camera.y=player.y;
+ started=true;paused=false;mapOpen=false;gameOver=false;
+ toastTimer=0;zoneShown='';
+ $('healthFill').style.width='100%';
+ $('ammo').textContent='RIFLE  30 / 180';
+ $('objectiveCount').textContent='RELAYS DISABLED: 0 / 3';
+ $('endCard').innerHTML='<div class="eyebrow">MISSION COMPLETE</div><h1 style="font-size:34px">SIGNAL SILENCED</h1><p>The three relays are down. The frontier is quiet — for now.</p><button type="button" data-action="redeploy">DEPLOY AGAIN</button>';
+ $('endScreen').classList.remove('open');
+ $('pauseScreen').classList.remove('open');
+ $('mapScreen').classList.remove('open');
+ $('startScreen').classList.remove('open');
+ $('hud').style.display='block';
+ $('toast').textContent='';$('toast').style.opacity=0;
+ $('interactPrompt').style.display='none';
+ last=performance.now();
+ game.focus();
+}
+function update(dt){
+ if(!started||paused||mapOpen||gameOver)return;
+ dt=Math.min(dt,.04);
+ if(player.fireCd>0)player.fireCd-=dt;if(player.flash>0)player.flash-=dt;if(player.invuln>0)player.invuln-=dt;if(player.bump>0)player.bump-=dt;if(player.bumpCooldown>0)player.bumpCooldown-=dt;if(player.fallCooldown>0)player.fallCooldown-=dt;
+ if(player.reload>0){player.reload-=dt;if(player.reload<=0){let n=Math.min(30,player.reserve);player.ammo=n;player.reserve-=n;}}
+ // Mouse is always the facing target: body, forearms and rifle turn as one articulated assembly.
+ const mx=camera.x+(mouse.x-W/2)/zoom,my=camera.y+(mouse.y-H/2)/zoom;
+ player.angle=Math.atan2(my-player.y,mx-player.x);
+ let ix=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),iy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);const mag=Math.hypot(ix,iy)||1;ix/=mag;iy/=mag;
+ const moving=!!(keys.w||keys.a||keys.s||keys.d||keys.arrowup||keys.arrowdown||keys.arrowleft||keys.arrowright);const ridge=nearestMountain(player.x,player.y),climbing=ridge.dist<72&&Math.abs(ridge.side)<MOUNTAIN_HALF+4,speed=(keys.shift?350:245)*(climbing?.78:1);
+ const accel=1-Math.exp(-dt*11);player.vx=lerp(player.vx,ix*speed,accel);player.vy=lerp(player.vy,iy*speed,accel);
+ if(!moving){player.vx*=Math.pow(.07,dt);player.vy*=Math.pow(.07,dt);}
+ moveActor(player,player.vx*dt,player.vy*dt,16);checkMountainFall();
+ const velocity=Math.hypot(player.vx,player.vy);player.walk+=dt*(velocity>.1?velocity*.045:0);player.bob=Math.sin(player.walk*2)*Math.min(2.2,velocity/125);
+ if(keys.space||mouse.down)shoot();
+ if(keys.r) {reload();keys.r=false;}
+ // Enemy patrol and pursuit: they rotate toward the player and animate their feet while moving.
+ for(const e of enemies){if(e.dead)continue;const dx=player.x-e.x,dy=player.y-e.y,d=Math.hypot(dx,dy);e.alert=d<520;e.angle=mixAngle(e.angle,Math.atan2(dy,dx),1-Math.exp(-dt*7));e.fire-=dt;e.hit=Math.max(0,e.hit-dt);
+  if(e.alert&&d>205){const v=95*(d<320?1:.78);moveActor(e,Math.cos(e.angle)*v*dt,Math.sin(e.angle)*v*dt,13);e.walk+=dt*3.4;}
+  else if(!e.alert){e.phase+=dt*.7;const nx=Math.sin(e.phase)*22,ny=Math.cos(e.phase*.7)*18;moveActor(e,nx*dt,ny*dt,13);e.walk+=dt*.7;}
+  if(e.alert&&d<430&&e.fire<=0)enemyShoot(e);
+  if(d<26&&Math.random()<dt*.8)damagePlayer(5);
+ }
+ // Projectiles travel in world space and resolve against terrain and targets.
+ for(let i=bullets.length-1;i>=0;i--){const b=bullets[i];b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;
+  if(b.life<=0||b.x<0||b.y<0||b.x>MW||b.y>MH||Math.abs(b.x-riverX(b.y))<60&&!([520,1120,1650].some(by=>Math.abs(b.y-by)<45))){bullets.splice(i,1);continue;}
+  if(b.from==='player'){
+   for(const e of enemies){if(e.dead)continue;if(Math.hypot(b.x-e.x,b.y-e.y)<16){e.hp-=b.damage;e.hit=.12;bullets.splice(i,1);particles.push({x:b.x,y:b.y,vx:0,vy:0,life:.12,size:5,color:'#f4c778'});if(e.hp<=0){e.dead=true;for(let k=0;k<9;k++)particles.push({x:e.x,y:e.y,vx:(rand(k,e.x)-.5)*120,vy:(rand(k,e.y)-.5)*120,life:.5,size:3+rand(k,5)*3,color:'#c76c55'});}break;}}
+  }else if(Math.hypot(b.x-player.x,b.y-player.y)<14){damagePlayer(b.damage);bullets.splice(i,1);}
+ }
+ for(let i=particles.length-1;i>=0;i--){let p=particles[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=Math.pow(.12,dt);p.vy*=Math.pow(.12,dt);p.life-=dt;if(p.life<=0)particles.splice(i,1);}
+ for(let i=falls.length-1;i>=0;i--){falls[i].life-=dt;if(falls[i].life<=0)falls.splice(i,1);}
+ camera.x=lerp(camera.x,player.x,1-Math.exp(-dt*5));camera.y=lerp(camera.y,player.y,1-Math.exp(-dt*5));
+ setZone();if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$('toast').style.opacity=0;}
+ $('ammo').textContent=`RIFLE  ${player.ammo} / ${player.reserve}${player.reload>0?'  ·  RELOADING':''}`;
+}
+
+function drawCharacter(c,a,isEnemy=false){
+ const walk=Math.sin(a.walk*2),bodyBob=Math.sin(a.walk*2)*.8;
+ c.save();c.translate(a.x,a.y+bodyBob+(!isEnemy&&a.bump>0?2:0));c.rotate(a.angle+(!isEnemy&&a.bump>0?-.09:0));
+ // Ground shadow and two independently animated boots.
+ c.fillStyle='rgba(5,10,8,.36)';c.fillRect(-13,-9,32,20);
+ const step=Math.sin(a.walk*2.4)*3.2;
+ c.fillStyle=isEnemy?'#353c34':'#293b39';c.fillRect(-10,-9+step,11,6);c.fillRect(-10,3-step,11,6);
+ c.fillStyle=isEnemy?'#68624e':'#5d6657';c.fillRect(-12,-9+step,8,4);c.fillRect(-12,3-step,8,4);
+ // Backpack and torso, shaded in hard pixel-art planes.
+ c.fillStyle=isEnemy?'#55463c':'#3b5748';c.fillRect(-10,-7,9,14);c.fillStyle=isEnemy?'#8c5b43':'#668166';c.fillRect(-9,-5,6,10);
+ c.fillStyle=isEnemy?'#9a5544':'#8d9c72';c.fillRect(-6,-8,15,16);c.fillStyle=isEnemy?'#6e4038':'#536f59';c.fillRect(-5,-6,11,12);
+ c.fillStyle=isEnemy?'#c17856':'#b2a37a';c.fillRect(5,-6,8,12);c.fillStyle='#222e2b';c.fillRect(9,-3,4,6);
+ // Shoulder rotates with the torso; forearm extends to the weapon grip.
+ c.fillStyle=isEnemy?'#9a5544':'#c0ad83';c.fillRect(1,-8,8,5);c.fillRect(1,3,8,5);
+ c.fillStyle=isEnemy?'#c17856':'#d7c69a';c.fillRect(6,-7,6,4);c.fillRect(6,3,6,4);
+ // The rifle is attached to the leading hand, not a floating overlay.
+ c.fillStyle='#202b2c';c.fillRect(7,-3,22,6);c.fillStyle='#62716a';c.fillRect(11,-2,14,4);c.fillStyle='#a1a28d';c.fillRect(25,-2,7,3);c.fillStyle='#26302f';c.fillRect(13,2,4,6);
+ c.fillStyle='#b7b59c';c.fillRect(16,-4,4,2);c.fillStyle='#1b2525';c.fillRect(29,-1,5,2);
+ if(!isEnemy&&player.flash>0){c.fillStyle='#ffe9a1';c.fillRect(33,-4,8,8);c.fillStyle='#f4a94f';c.fillRect(35,-2,10,4);}
+ // Helmet with tiny visor/front stripe so orientation stays readable.
+ c.fillStyle=isEnemy?'#57493a':'#3a5449';c.fillRect(2,-7,9,14);c.fillStyle=isEnemy?'#9f6248':'#798d69';c.fillRect(4,-8,7,12);c.fillStyle=isEnemy?'#c0a17a':'#d4c18c';c.fillRect(9,-3,3,6);
+ c.fillStyle=isEnemy?'#e2a27a':'#dfe0ba';c.fillRect(10,-2,2,2);
+ c.restore();
+ // Enemy health bar, rendered after sprite rotation.
+ if(isEnemy&&a.hp<a.maxHp){c.fillStyle='#262e29';c.fillRect(a.x-13,a.y-23,26,4);c.fillStyle='#d66a51';c.fillRect(a.x-12,a.y-22,24*clamp(a.hp/a.maxHp,0,1),2);}
+}
+function render(){
+ ctx.fillStyle='#182a24';ctx.fillRect(0,0,W,H);ctx.save();ctx.translate(W/2-camera.x*zoom,H/2-camera.y*zoom);ctx.scale(zoom,zoom);ctx.imageSmoothingEnabled=false;
+ ctx.drawImage(worldMap,0,0);
+ // Objective pulse rings and beacon markers.
+ for(const r of relays){if(r.done)continue;const pulse=7+Math.sin(performance.now()*.006)*4;ctx.strokeStyle='rgba(255,218,121,.72)';ctx.lineWidth=3;ctx.beginPath();ctx.arc(r.x,r.y,pulse+20,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#f5d47b';ctx.fillRect(r.x-5,r.y-72,10,10);}
+ // Patrol soldiers and projectiles.
+ for(const e of enemies)if(!e.dead)drawCharacter(ctx,e,true);
+ for(const b of bullets){ctx.fillStyle=b.from==='player'?'#ffe39a':'#ff8764';ctx.fillRect(b.x-3,b.y-2,7,4);ctx.fillStyle=b.from==='player'?'#fff5ca':'#ffc0a4';ctx.fillRect(b.x-1,b.y-1,3,2);}
+ for(const p of particles){ctx.globalAlpha=clamp(p.life*2,0,1);ctx.fillStyle=p.color;ctx.fillRect(p.x-p.size/2,p.y-p.size/2,p.size,p.size);ctx.globalAlpha=1;}
+ // A brief falling silhouette remains over the ravine while the Ranger is returned to the ledge.
+ for(const f of falls){const t=1-f.life/f.maxLife;ctx.save();ctx.globalAlpha=1-t;ctx.translate(0,t*35);ctx.scale(1-t*.58,1-t*.58);drawCharacter(ctx,{...player,x:f.x,y:f.y,angle:f.angle,bump:0},false);ctx.restore();}
+ // Player is always the visual focus; facing and weapon stay linked to mouse aim.
+ if(player.invuln<=0||Math.floor(performance.now()/80)%2===0)drawCharacter(ctx,player,false);
+ // Nearby interaction prompt for objective relays.
+ const close=relays.find(r=>!r.done&&Math.hypot(player.x-r.x,player.y-r.y)<100);
+ ctx.restore();
+ drawMiniMap();
+ $('interactPrompt').style.display=close?'block':'none';
+ if(close)$('interactPrompt').textContent='[ E ] DISABLE '+close.name;
+}
+function drawMiniMap(){
+ mctx.clearRect(0,0,180,180);mctx.imageSmoothingEnabled=false;mctx.drawImage(worldMap,0,0,180,180);
+ // whole-world minimap with the visible camera rectangle
+ mctx.strokeStyle='rgba(255,255,255,.7)';mctx.lineWidth=1;mctx.strokeRect((camera.x-W/(2*zoom))/MW*180,(camera.y-H/(2*zoom))/MH*180,W/zoom/MW*180,H/zoom/MH*180);
+ for(const r of relays){mctx.fillStyle=r.done?'#6f9c72':'#ffd875';mctx.fillRect(r.x/MW*180-2,r.y/MH*180-2,4,4);}
+ for(const e of enemies)if(!e.dead){mctx.fillStyle='#e36c58';mctx.fillRect(e.x/MW*180-1,e.y/MH*180-1,2,2);}
+ mctx.fillStyle='#fff0b5';mctx.fillRect(player.x/MW*180-3,player.y/MH*180-3,6,6);mctx.strokeStyle='#1b2720';mctx.strokeRect(player.x/MW*180-3,player.y/MH*180-3,6,6);
+}
+function drawFullMap(){
+ fctx.clearRect(0,0,1000,670);const sc=Math.min(970/MW,640/MH),w=MW*sc,h=MH*sc,ox=(1000-w)/2,oy=(670-h)/2;
+ fctx.fillStyle='#162721';fctx.fillRect(0,0,1000,670);fctx.imageSmoothingEnabled=false;fctx.drawImage(worldMap,ox,oy,w,h);
+ // soft sector labels
+ fctx.font='bold 12px monospace';fctx.textAlign='center';
+ const labels=[['GREENHOLLOW',520,1080],['REDWOOD RIDGE',520,340],['COPPER FLATS',1170,820],['BLACKWATER',1650,900],['IRON GATE',2370,430],['SUNKEN COURT',2170,1510],['DUST AIRFIELD',870,1570],['STONECROWN PASS',1280,455]];
+ for(const [s,x,y] of labels){fctx.fillStyle='rgba(8,15,13,.55)';fctx.fillRect(ox+x*sc-65,oy+y*sc-11,130,20);fctx.fillStyle='#fff0c5';fctx.fillText(s,ox+x*sc,oy+y*sc+3);}
+ for(const r of relays){fctx.fillStyle=r.done?'#78a67b':'#ffe18a';fctx.beginPath();fctx.arc(ox+r.x*sc,oy+r.y*sc,7,0,Math.PI*2);fctx.fill();}
+ for(const e of enemies)if(!e.dead){fctx.fillStyle='#e56d57';fctx.fillRect(ox+e.x*sc-2,oy+e.y*sc-2,4,4);}
+ fctx.fillStyle='#fff6ce';fctx.beginPath();fctx.arc(ox+player.x*sc,oy+player.y*sc,7,0,Math.PI*2);fctx.fill();fctx.strokeStyle='#1e2b23';fctx.lineWidth=2;fctx.stroke();
+ fctx.strokeStyle='rgba(255,255,255,.8)';fctx.lineWidth=1.5;fctx.strokeRect(ox+(camera.x-W/(2*zoom))*sc,oy+(camera.y-H/(2*zoom))*sc,W/zoom*sc,H/zoom*sc);
+}
+
+// Input: movement is world-relative; aim is independent and can rotate through a full circle.
+window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();keys[k]=true;if(!started||e.repeat)return;if(k==='e')activateRelay();if(k==='m'){if(!paused)openMap();}if(k==='escape'){if(mapOpen)openMap();else pause();}if(k==='r')reload();});
+window.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
+game.addEventListener('mousemove',e=>{const r=game.getBoundingClientRect();mouse.x=(e.clientX-r.left)/r.width*W;mouse.y=(e.clientY-r.top)/r.height*H;});
+game.addEventListener('mousedown',e=>{if(e.button===0){mouse.down=true;game.focus();}});window.addEventListener('mouseup',()=>mouse.down=false);game.addEventListener('contextmenu',e=>e.preventDefault());
+for(const b of document.querySelectorAll('#mobileControls [data-key]')){const k=b.dataset.key;b.addEventListener('touchstart',e=>{e.preventDefault();keys[k]=true;},{passive:false});b.addEventListener('touchend',e=>{e.preventDefault();keys[k]=false;},{passive:false});}
+$('mobileFire').addEventListener('touchstart',e=>{e.preventDefault();shoot();},{passive:false});$('mobileFire').addEventListener('touchend',()=>{});$('mobileInteract').addEventListener('touchstart',e=>{e.preventDefault();activateRelay();},{passive:false});
+$('startButton').addEventListener('click',start);$('resumeButton').addEventListener('click',pause);
+// Delegate the action from the stable container so it keeps working after the
+// defeat/victory card content is replaced.
+$('endCard').addEventListener('click',e=>{
+ const button=e.target.closest('[data-action="redeploy"]');
+ if(button){e.preventDefault();resetGame();}
+});
+$('mapScreen').addEventListener('click',e=>{if(e.target===$('mapScreen'))openMap();});
+function frame(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;update(dt);render();requestAnimationFrame(frame);}requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
